@@ -155,3 +155,11 @@ export interface AdminStats {
   creditRequestsCount: number;
   averageCreditScore: number;
 }
+
+export interface SalesSummary {
+  activeOffers: number;
+  receivedOrders: number;
+  escrowLockedAmountFc: number;
+  escrowReleasedAmountFc: number;
+  generatedRevenueFc: number;
+}

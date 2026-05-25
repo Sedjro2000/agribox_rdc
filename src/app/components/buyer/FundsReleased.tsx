@@ -5,25 +5,27 @@ import { motion } from 'motion/react';
 import { useEffect } from 'react';
 import { demoApi } from '@/lib/api/demo-api';
 import { useDemoResourceState } from '@/lib/api/demo-state';
+import { getBuyerOrders } from '@/features/orders/order.selectors';
 
 interface FundsReleasedProps {
   onNavigate?: (screen: string) => void;
   onChangeProfile?: () => void;
+  selectedOrderId?: string | null;
 }
 
-export function FundsReleased({ onNavigate, onChangeProfile }: FundsReleasedProps) {
+export function FundsReleased({ onNavigate, onChangeProfile, selectedOrderId }: FundsReleasedProps) {
   const currentState = useDemoResourceState();
   const buyer = currentState.users.find(
     (user) => user.id === currentState.activeUserId && user.role === 'buyer',
   );
-  const order = currentState.orders
-    .filter(
+  const buyerOrders = buyer ? getBuyerOrders(currentState, buyer.id) : [];
+  const order =
+    buyerOrders.find(
       (item) =>
-        item.buyerId === buyer?.id &&
+        item.id === selectedOrderId &&
         (item.status === 'delivered' || item.status === 'completed'),
-    )
-    .slice()
-    .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
+    ) ??
+    buyerOrders.find((item) => item.status === 'delivered' || item.status === 'completed');
   const vendor = currentState.users.find((user) => user.id === order?.producerId);
   const escrow = currentState.escrowTransactions.find((item) => item.orderId === order?.id);
   const amount = escrow?.amountFc ?? order?.totalAmountFc ?? 0;
@@ -40,7 +42,10 @@ export function FundsReleased({ onNavigate, onChangeProfile }: FundsReleasedProp
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-green-50">
-      <BuyerHeader onChangeProfile={onChangeProfile} />
+      <BuyerHeader
+        onChangeProfile={onChangeProfile}
+        onNavigateMyOrders={() => onNavigate?.('buyer-orders')}
+      />
 
       <div className="max-w-md mx-auto px-4 py-6 space-y-6">
 
@@ -157,12 +162,14 @@ export function FundsReleased({ onNavigate, onChangeProfile }: FundsReleasedProp
             </div>
             <div>
               <p className="font-semibold text-white mb-1">Score de crédit amélioré</p>
-              <p className="text-sm text-blue-200">Transaction réussie pour {vendor?.name ?? 'le vendeur'}</p>
+              <p className="text-sm text-blue-200">
+                Cette transaction renforce l'historique de fiabilite du vendeur.
+              </p>
             </div>
           </div>
 
           <div className="p-4 rounded-2xl bg-white/10 backdrop-blur-sm">
-            <p className="text-xs text-blue-200 mb-2">Nouveau score du vendeur</p>
+            <p className="text-xs text-blue-200 mb-2">Impact sur le score du vendeur</p>
             <div className="flex items-center gap-2">
               <div className="flex-1 h-2 bg-white/20 rounded-full overflow-hidden">
                 <motion.div

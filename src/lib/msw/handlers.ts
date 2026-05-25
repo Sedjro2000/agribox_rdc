@@ -1,6 +1,10 @@
 import { http, HttpResponse, delay } from 'msw';
 
 import { getAdminStats } from '@/features/admin/admin.selectors';
+import { getBuyerMarketplaceOffers } from '@/features/offers/offer.selectors';
+import { getBuyerOrders, getSellerOrders } from '@/features/orders/order.selectors';
+import { getSellerOffers } from '@/features/offers/offer.selectors';
+import { getSalesSummary } from '@/features/sales/sales.selectors';
 import { useDemoStore } from '@/stores/demo.store';
 import type { Delivery, OrderStatus } from '@/types/agribox.types';
 
@@ -111,6 +115,12 @@ export const handlers = [
     return HttpResponse.json(getStoreState().offers);
   }),
 
+  http.get('/api/farmers/:farmerId/offers', async ({ params }) => {
+    await delay(API_DELAY_MS);
+    const farmerId = String(params.farmerId);
+    return HttpResponse.json(getSellerOffers(getStoreState(), farmerId));
+  }),
+
   http.post('/api/offers', async ({ request }) => {
     await delay(API_DELAY_MS);
     const payload = (await request.json()) as OfferPayload;
@@ -139,6 +149,35 @@ export const handlers = [
   http.get('/api/orders', async () => {
     await delay(API_DELAY_MS);
     return HttpResponse.json(getStoreState().orders);
+  }),
+
+  http.get('/api/farmers/:farmerId/orders', async ({ params }) => {
+    await delay(API_DELAY_MS);
+    const farmerId = String(params.farmerId);
+    return HttpResponse.json(getSellerOrders(getStoreState(), farmerId));
+  }),
+
+  http.get('/api/farmers/:farmerId/sales-summary', async ({ params }) => {
+    await delay(API_DELAY_MS);
+    const farmerId = String(params.farmerId);
+    return HttpResponse.json(getSalesSummary(getStoreState(), farmerId));
+  }),
+
+  http.get('/api/marketplace/offers', async ({ request }) => {
+    await delay(API_DELAY_MS);
+    const buyerId = new URL(request.url).searchParams.get('buyerId');
+
+    if (!buyerId) {
+      return errorResponse("L'identifiant acheteur est obligatoire.");
+    }
+
+    return HttpResponse.json(getBuyerMarketplaceOffers(getStoreState(), buyerId));
+  }),
+
+  http.get('/api/buyers/:buyerId/orders', async ({ params }) => {
+    await delay(API_DELAY_MS);
+    const buyerId = String(params.buyerId);
+    return HttpResponse.json(getBuyerOrders(getStoreState(), buyerId));
   }),
 
   http.get('/api/escrow-transactions', async () => {

@@ -2,43 +2,28 @@ import { Truck, User, Package, MapPin, CheckCircle } from 'lucide-react';
 import { BuyerHeader } from './BuyerHeader';
 import { EscrowTimeline } from './EscrowTimeline';
 import { motion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { demoApi } from '@/lib/api/demo-api';
 import { useDemoResourceState } from '@/lib/api/demo-state';
+import { getBuyerOrders } from '@/features/orders/order.selectors';
 
 interface InTransitProps {
   onNavigate?: (screen: string) => void;
   onChangeProfile?: () => void;
+  selectedOrderId?: string | null;
 }
 
-export function InTransit({ onNavigate, onChangeProfile }: InTransitProps) {
+export function InTransit({ onNavigate, onChangeProfile, selectedOrderId }: InTransitProps) {
   const [errorMessage, setErrorMessage] = useState('');
   const currentState = useDemoResourceState();
   const buyer = currentState.users.find(
     (user) => user.id === currentState.activeUserId && user.role === 'buyer',
   );
-  const lockedOrder = currentState.orders
-    .filter((item) => item.buyerId === buyer?.id && item.status === 'funds_locked')
-    .slice()
-    .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
-  const inTransitOrder = currentState.orders
-    .filter((item) => item.buyerId === buyer?.id && item.status === 'in_transit')
-    .slice()
-    .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
-  const order = inTransitOrder ?? lockedOrder;
+  const buyerOrders = buyer ? getBuyerOrders(currentState, buyer.id) : [];
+  const order =
+    buyerOrders.find((item) => item.id === selectedOrderId && item.status === 'in_transit') ??
+    buyerOrders.find((item) => item.status === 'in_transit');
   const vendor = currentState.users.find((user) => user.id === order?.producerId);
-
-  useEffect(() => {
-    if (!lockedOrder) {
-      return;
-    }
-
-    void demoApi.markDeliveryInTransit(lockedOrder.id).then((result) => {
-      if (!result.ok) {
-        console.error(result.error);
-      }
-    });
-  }, [currentState, lockedOrder]);
 
   const handleConfirmReception = async () => {
     if (!order) {
@@ -57,7 +42,10 @@ export function InTransit({ onNavigate, onChangeProfile }: InTransitProps) {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-blue-50">
-      <BuyerHeader onChangeProfile={onChangeProfile} />
+      <BuyerHeader
+        onChangeProfile={onChangeProfile}
+        onNavigateMyOrders={() => onNavigate?.('buyer-orders')}
+      />
 
       <div className="max-w-md mx-auto px-4 py-6 space-y-6">
 
@@ -188,17 +176,25 @@ export function InTransit({ onNavigate, onChangeProfile }: InTransitProps) {
               {errorMessage}
             </div>
           ) : null}
-          <button
-            onClick={handleConfirmReception}
-            className="w-full px-6 py-4 rounded-2xl bg-emerald-500 text-white font-semibold shadow-xl shadow-emerald-500/25 hover:bg-emerald-600 transition-all flex items-center justify-center gap-2 text-lg"
-          >
-            <CheckCircle className="w-6 h-6" />
-            Confirmer la réception
-          </button>
+          {order ? (
+            <>
+              <button
+                onClick={handleConfirmReception}
+                className="w-full px-6 py-4 rounded-2xl bg-emerald-500 text-white font-semibold shadow-xl shadow-emerald-500/25 hover:bg-emerald-600 transition-all flex items-center justify-center gap-2 text-lg"
+              >
+                <CheckCircle className="w-6 h-6" />
+                Confirmer la réception
+              </button>
 
-          <p className="text-xs text-center text-gray-600">
-            Confirmez uniquement après avoir reçu votre commande
-          </p>
+              <p className="text-xs text-center text-gray-600">
+                Confirmez uniquement après avoir reçu votre commande
+              </p>
+            </>
+          ) : (
+            <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200 text-sm text-blue-700">
+              L'expedition n'a pas encore ete confirmee par le vendeur.
+            </div>
+          )}
         </motion.div>
 
       </div>

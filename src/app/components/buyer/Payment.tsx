@@ -5,27 +5,29 @@ import { useState } from 'react';
 import { getCurrencyLabel } from '@/lib/utils/agribox-display';
 import { demoApi } from '@/lib/api/demo-api';
 import { useDemoResourceState } from '@/lib/api/demo-state';
+import { getBuyerOrders } from '@/features/orders/order.selectors';
 
 interface PaymentProps {
   onNavigate?: (screen: string) => void;
   onChangeProfile?: () => void;
+  selectedOrderId?: string | null;
 }
 
-export function Payment({ onNavigate, onChangeProfile }: PaymentProps) {
+export function Payment({ onNavigate, onChangeProfile, selectedOrderId }: PaymentProps) {
   const currentState = useDemoResourceState();
   const [errorMessage, setErrorMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const buyer = currentState.users.find(
     (user) => user.id === currentState.activeUserId && user.role === 'buyer',
   );
-  const order = currentState.orders
-    .filter(
+  const buyerOrders = buyer ? getBuyerOrders(currentState, buyer.id) : [];
+  const order =
+    buyerOrders.find(
       (item) =>
-        item.buyerId === buyer?.id &&
+        item.id === selectedOrderId &&
         (item.status === 'pending_payment' || item.status === 'draft'),
-    )
-    .slice()
-    .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
+    ) ??
+    buyerOrders.find((item) => item.status === 'pending_payment' || item.status === 'draft');
   const amount = order?.totalAmountFc ?? 0;
 
   const handlePayment = async () => {
@@ -47,7 +49,10 @@ export function Payment({ onNavigate, onChangeProfile }: PaymentProps) {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-blue-50">
-      <BuyerHeader onChangeProfile={onChangeProfile} />
+      <BuyerHeader
+        onChangeProfile={onChangeProfile}
+        onNavigateMyOrders={() => onNavigate?.('buyer-orders')}
+      />
 
       <div className="max-w-md mx-auto px-4 py-6 space-y-6">
 

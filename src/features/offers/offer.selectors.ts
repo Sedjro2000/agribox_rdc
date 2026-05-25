@@ -23,3 +23,27 @@ export function getOfferAvailableQuantity(state: DemoSeedState, offerId: string)
   return Math.max(0, offer.quantityBags - reservedQuantity);
 }
 
+export function getSellerOffers(state: DemoSeedState, farmerId: string): Offer[] {
+  return state.offers
+    .filter((offer) => offer.producerId === farmerId)
+    .slice()
+    .sort((left, right) => (right.publishedAt ?? '').localeCompare(left.publishedAt ?? ''));
+}
+
+export function getBuyerMarketplaceOffers(state: DemoSeedState, buyerId: string): Offer[] {
+  return getPublishedOffers(state)
+    .filter((offer) => offer.producerId !== buyerId && getOfferAvailableQuantity(state, offer.id) > 0)
+    .slice()
+    .sort((left, right) => (right.publishedAt ?? '').localeCompare(left.publishedAt ?? ''));
+}
+
+export function getBuyerMarketplaceVisibleOffers(state: DemoSeedState, buyerId: string): Offer[] {
+  return state.offers
+    .filter(
+      (offer) =>
+        offer.producerId !== buyerId &&
+        (offer.status === 'published' || offer.status === 'sold_out'),
+    )
+    .slice()
+    .sort((left, right) => (right.publishedAt ?? '').localeCompare(left.publishedAt ?? ''));
+}

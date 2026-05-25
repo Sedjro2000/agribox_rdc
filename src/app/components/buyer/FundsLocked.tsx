@@ -2,42 +2,34 @@ import { Shield, DollarSign, User, Package } from 'lucide-react';
 import { BuyerHeader } from './BuyerHeader';
 import { EscrowTimeline } from './EscrowTimeline';
 import { motion } from 'motion/react';
-import { useEffect } from 'react';
 import { useDemoResourceState } from '@/lib/api/demo-state';
+import { getBuyerOrders } from '@/features/orders/order.selectors';
 
 interface FundsLockedProps {
   onNavigate?: (screen: string) => void;
   onChangeProfile?: () => void;
+  selectedOrderId?: string | null;
 }
 
-export function FundsLocked({ onNavigate, onChangeProfile }: FundsLockedProps) {
+export function FundsLocked({ onNavigate, onChangeProfile, selectedOrderId }: FundsLockedProps) {
   const currentState = useDemoResourceState();
   const buyer = currentState.users.find(
     (user) => user.id === currentState.activeUserId && user.role === 'buyer',
   );
-  const order = currentState.orders
-    .filter((item) => item.buyerId === buyer?.id && item.status === 'funds_locked')
-    .slice()
-    .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
+  const buyerOrders = buyer ? getBuyerOrders(currentState, buyer.id) : [];
+  const order =
+    buyerOrders.find((item) => item.id === selectedOrderId && item.status === 'funds_locked') ??
+    buyerOrders.find((item) => item.status === 'funds_locked');
   const escrow = currentState.escrowTransactions.find((item) => item.orderId === order?.id);
   const vendor = currentState.users.find((user) => user.id === order?.producerId);
   const amount = escrow?.amountFc ?? order?.totalAmountFc ?? 0;
 
-  useEffect(() => {
-    if (!order) {
-      return;
-    }
-
-    const timer = window.setTimeout(() => {
-      onNavigate?.('in-transit');
-    }, 5000);
-
-    return () => window.clearTimeout(timer);
-  }, [order, onNavigate]);
-
   return (
     <div className="min-h-screen bg-gradient-to-br from-orange-50 via-white to-amber-50">
-      <BuyerHeader onChangeProfile={onChangeProfile} />
+      <BuyerHeader
+        onChangeProfile={onChangeProfile}
+        onNavigateMyOrders={() => onNavigate?.('buyer-orders')}
+      />
 
       <div className="max-w-md mx-auto px-4 py-6 space-y-6">
 
@@ -147,7 +139,9 @@ export function FundsLocked({ onNavigate, onChangeProfile }: FundsLockedProps) {
           className="p-5 rounded-2xl bg-blue-50 border border-blue-200"
         >
           <p className="text-sm text-blue-900 font-medium mb-1">Prochaine étape</p>
-          <p className="text-sm text-blue-700">Expédition par Jean Ilunga</p>
+          <p className="text-sm text-blue-700">
+            Le vendeur doit confirmer l'expedition avant que la commande passe en transit.
+          </p>
         </motion.div>
 
       </div>

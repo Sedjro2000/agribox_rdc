@@ -148,6 +148,26 @@ function ensureBuyer(state: DemoSeedState, buyerId: string) {
   return state.users.find((user) => user.id === buyerId && user.role === 'buyer');
 }
 
+function isActiveOfferStatus(status: OfferStatus) {
+  return status === 'draft' || status === 'published' || status === 'sold_out';
+}
+
+function resolveOfferStatus(baseStatus: OfferStatus, availableQuantity: number): OfferStatus {
+  if (baseStatus === 'closed') {
+    return 'closed';
+  }
+
+  if (baseStatus === 'draft') {
+    return 'draft';
+  }
+
+  if (availableQuantity <= 0) {
+    return 'sold_out';
+  }
+
+  return 'published';
+}
+
 export const useDemoStore = create<DemoStoreState>()(
   persist(
     (set, get) => ({
@@ -277,6 +297,53 @@ export const useDemoStore = create<DemoStoreState>()(
           return { ok: false, error: 'Le prix unitaire doit être supérieur à 0.' };
         }
 
+        const existingOffer = state.offers.find(
+          (offer) =>
+            offer.producerId === input.producerId &&
+            offer.productType === input.productType &&
+            isActiveOfferStatus(offer.status),
+        );
+
+        if (existingOffer) {
+          const reservedForOffer =
+            existingOffer.quantityBags - getOfferAvailableQuantity(state, existingOffer.id);
+
+          if (input.quantityBags < reservedForOffer) {
+            return {
+              ok: false,
+              error: "Impossible de réduire l'offre sous la quantité déjà commandée.",
+            };
+          }
+
+          const availableWithoutThisOffer =
+            getProducerAvailableStock(state, existingOffer.producerId) +
+            existingOffer.quantityBags -
+            reservedForOffer;
+
+          if (input.quantityBags > availableWithoutThisOffer) {
+            return {
+              ok: false,
+              error: "La quantité de l'offre dépasse le stock réellement disponible.",
+            };
+          }
+
+          const nextOffer: Offer = {
+            ...existingOffer,
+            harvestId: input.harvestId,
+            unitPriceFc: input.unitPriceFc,
+            quantityBags: input.quantityBags,
+            status: resolveOfferStatus(input.status ?? existingOffer.status, input.quantityBags - reservedForOffer),
+            location: input.location,
+            publishedAt: new Date().toISOString(),
+          };
+
+          set({
+            offers: state.offers.map((item) => (item.id === existingOffer.id ? nextOffer : item)),
+          });
+
+          return { ok: true, data: nextOffer };
+        }
+
         const availableStock = getProducerAvailableStock(state, input.producerId);
 
         if (input.quantityBags > availableStock) {
@@ -342,12 +409,19 @@ export const useDemoStore = create<DemoStoreState>()(
         }
 
         const nextOffer = { ...offer, ...updates };
+        const nextAvailableQuantity = nextQuantity - reservedForOffer;
+        const nextStatus = resolveOfferStatus(
+          updates.status ?? offer.status,
+          nextAvailableQuantity,
+        );
 
         set({
-          offers: state.offers.map((item) => (item.id === offerId ? nextOffer : item)),
+          offers: state.offers.map((item) =>
+            item.id === offerId ? { ...nextOffer, status: nextStatus } : item,
+          ),
         });
 
-        return { ok: true, data: nextOffer };
+        return { ok: true, data: { ...nextOffer, status: nextStatus } };
       },
 
       closeOffer: (offerId) => {
@@ -377,6 +451,13 @@ export const useDemoStore = create<DemoStoreState>()(
 
         if (offer.status !== 'published') {
           return { ok: false, error: "L'offre n'est pas disponible à la commande." };
+        }
+
+        if (input.buyerId === offer.producerId) {
+          return {
+            ok: false,
+            error: "Un producteur ne peut pas acheter sa propre offre.",
+          };
         }
 
         if (!ensureBuyer(state, input.buyerId)) {
@@ -410,8 +491,14 @@ export const useDemoStore = create<DemoStoreState>()(
           createdAt: new Date().toISOString(),
         };
 
+        const remainingQuantity = availableQuantity - input.quantityBags;
+        const nextOfferStatus = resolveOfferStatus(offer.status, remainingQuantity);
+
         set({
           orders: [...state.orders, order],
+          offers: state.offers.map((item) =>
+            item.id === offer.id ? { ...item, status: nextOfferStatus } : item,
+          ),
         });
 
         return { ok: true, data: order };

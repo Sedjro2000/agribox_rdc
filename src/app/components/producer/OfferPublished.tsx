@@ -150,11 +150,11 @@ export function OfferPublished({ onNavigate, onChangeProfile }: OfferPublishedPr
             className="space-y-3"
           >
             <button
-              onClick={() => onNavigate?.('marketplace')}
+              onClick={() => onNavigate?.('sales')}
               className="w-full px-6 py-4 rounded-2xl bg-emerald-500 text-white font-semibold shadow-xl shadow-emerald-500/25 hover:bg-emerald-600 transition-all flex items-center justify-center gap-2 text-lg"
             >
               <ShoppingBag className="w-6 h-6" />
-              Voir dans le marché
+              Voir mes ventes
             </button>
 
             <button

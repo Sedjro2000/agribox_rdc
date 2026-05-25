@@ -8,7 +8,9 @@ import { HarvestSuccess } from './components/producer/HarvestSuccess';
 import { MyStock } from './components/producer/MyStock';
 import { CreateOffer } from './components/producer/CreateOffer';
 import { OfferPublished } from './components/producer/OfferPublished';
+import { MySales } from './components/producer/MySales';
 import { Marketplace } from './components/buyer/Marketplace';
+import { MyOrders } from './components/buyer/MyOrders';
 import { OfferDetail } from './components/buyer/OfferDetail';
 import { Payment } from './components/buyer/Payment';
 import { FundsLocked } from './components/buyer/FundsLocked';
@@ -33,7 +35,9 @@ type Screen =
   | 'stock'
   | 'create-offer'
   | 'offer-published'
+  | 'sales'
   | 'marketplace'
+  | 'buyer-orders'
   | 'offer-detail'
   | 'payment'
   | 'funds-locked'
@@ -48,6 +52,8 @@ type Screen =
 export default function App() {
   const [currentScreen, setCurrentScreen] = useState<Screen>('splash');
   const [showNav, setShowNav] = useState(true);
+  const [selectedOfferId, setSelectedOfferId] = useState<string | null>(null);
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const { activeUser, setActiveUser, resetDemo } = useDemoShell();
 
   const demoFlowScreens: Array<{ id: Screen; label: string }> = [
@@ -55,6 +61,7 @@ export default function App() {
     { id: 'dashboard', label: 'Jean' },
     { id: 'declare-harvest', label: 'Récolte' },
     { id: 'create-offer', label: 'Offre' },
+    { id: 'sales', label: 'Ventes' },
     { id: 'marketplace', label: 'Marie' },
     { id: 'payment', label: 'Paiement' },
     { id: 'funds-locked', label: 'Escrow' },
@@ -72,6 +79,7 @@ export default function App() {
       'stock',
       'create-offer',
       'offer-published',
+      'sales',
       'wallet',
       'credit-score-detail',
       'credit-request',
@@ -79,6 +87,7 @@ export default function App() {
     ];
     const buyerScreens: Screen[] = [
       'marketplace',
+      'buyer-orders',
       'offer-detail',
       'payment',
       'funds-locked',
@@ -122,6 +131,8 @@ export default function App() {
   };
 
   const handleChangeProfile = () => {
+    setSelectedOfferId(null);
+    setSelectedOrderId(null);
     setCurrentScreen('profiles');
   };
 
@@ -133,6 +144,8 @@ export default function App() {
 
   const handleResetDemo = () => {
     resetDemo();
+    setSelectedOfferId(null);
+    setSelectedOrderId(null);
     setCurrentScreen('profiles');
   };
 
@@ -146,12 +159,58 @@ export default function App() {
     stock: <MyStock onNavigate={handleNavigate} onChangeProfile={handleChangeProfile} />,
     'create-offer': <CreateOffer onNavigate={handleNavigate} onChangeProfile={handleChangeProfile} />,
     'offer-published': <OfferPublished onNavigate={handleNavigate} onChangeProfile={handleChangeProfile} />,
-    marketplace: <Marketplace onNavigate={handleNavigate} onChangeProfile={handleChangeProfile} />,
-    'offer-detail': <OfferDetail onNavigate={handleNavigate} onChangeProfile={handleChangeProfile} />,
-    payment: <Payment onNavigate={handleNavigate} onChangeProfile={handleChangeProfile} />,
-    'funds-locked': <FundsLocked onNavigate={handleNavigate} onChangeProfile={handleChangeProfile} />,
-    'in-transit': <InTransit onNavigate={handleNavigate} onChangeProfile={handleChangeProfile} />,
-    'funds-released': <FundsReleased onNavigate={handleNavigate} onChangeProfile={handleChangeProfile} />,
+    sales: <MySales onNavigate={handleNavigate} onChangeProfile={handleChangeProfile} />,
+    marketplace: (
+      <Marketplace
+        onNavigate={handleNavigate}
+        onChangeProfile={handleChangeProfile}
+        onSelectOffer={setSelectedOfferId}
+        onSelectOrder={setSelectedOrderId}
+      />
+    ),
+    'buyer-orders': (
+      <MyOrders
+        onNavigate={handleNavigate}
+        onChangeProfile={handleChangeProfile}
+        onSelectOrder={setSelectedOrderId}
+      />
+    ),
+    'offer-detail': (
+      <OfferDetail
+        onNavigate={handleNavigate}
+        onChangeProfile={handleChangeProfile}
+        selectedOfferId={selectedOfferId}
+        onSelectOrder={setSelectedOrderId}
+      />
+    ),
+    payment: (
+      <Payment
+        onNavigate={handleNavigate}
+        onChangeProfile={handleChangeProfile}
+        selectedOrderId={selectedOrderId}
+      />
+    ),
+    'funds-locked': (
+      <FundsLocked
+        onNavigate={handleNavigate}
+        onChangeProfile={handleChangeProfile}
+        selectedOrderId={selectedOrderId}
+      />
+    ),
+    'in-transit': (
+      <InTransit
+        onNavigate={handleNavigate}
+        onChangeProfile={handleChangeProfile}
+        selectedOrderId={selectedOrderId}
+      />
+    ),
+    'funds-released': (
+      <FundsReleased
+        onNavigate={handleNavigate}
+        onChangeProfile={handleChangeProfile}
+        selectedOrderId={selectedOrderId}
+      />
+    ),
     wallet: <WalletOverview onNavigate={handleNavigate} onChangeProfile={handleChangeProfile} />,
     'credit-score-detail': <CreditScoreDetail onNavigate={handleNavigate} onChangeProfile={handleChangeProfile} />,
     'credit-request': <CreditRequest onNavigate={handleNavigate} onChangeProfile={handleChangeProfile} />,

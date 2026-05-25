@@ -4,7 +4,7 @@ import { motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { getOfferAvailableQuantity, getPublishedOffers } from '@/features/offers/offer.selectors';
+import { getBuyerMarketplaceOffers, getOfferAvailableQuantity } from '@/features/offers/offer.selectors';
 import { getOrderTotalAmount } from '@/features/orders/order.selectors';
 import { createOrderSchema, type OrderFormValues } from '@/lib/validators/order.schema';
 import { getCurrencyLabel, getProductLabel } from '@/lib/utils/agribox-display';
@@ -14,17 +14,26 @@ import { useDemoResourceState } from '@/lib/api/demo-state';
 interface OfferDetailProps {
   onNavigate?: (screen: string) => void;
   onChangeProfile?: () => void;
+  selectedOfferId?: string | null;
+  onSelectOrder?: (orderId: string) => void;
 }
 
-export function OfferDetail({ onNavigate, onChangeProfile }: OfferDetailProps) {
+export function OfferDetail({
+  onNavigate,
+  onChangeProfile,
+  selectedOfferId,
+  onSelectOrder,
+}: OfferDetailProps) {
   const currentState = useDemoResourceState();
   const buyer = currentState.users.find(
     (user) => user.id === currentState.activeUserId && user.role === 'buyer',
   );
-  const publishedOffers = getPublishedOffers(currentState);
-  const offer = publishedOffers
+  const buyerOffers = (buyer ? getBuyerMarketplaceOffers(currentState, buyer.id) : [])
     .slice()
-    .sort((left, right) => (right.publishedAt ?? '').localeCompare(left.publishedAt ?? ''))[0];
+    .sort((left, right) => (right.publishedAt ?? '').localeCompare(left.publishedAt ?? ''));
+  const offer =
+    buyerOffers.find((item) => item.id === selectedOfferId) ??
+    buyerOffers[0];
   const vendor = currentState.users.find((user) => user.id === offer?.producerId);
   const availableQuantity = offer ? getOfferAvailableQuantity(currentState, offer.id) : 0;
   const [errorMessage, setErrorMessage] = useState('');
@@ -73,12 +82,18 @@ export function OfferDetail({ onNavigate, onChangeProfile }: OfferDetailProps) {
     }
 
     setErrorMessage('');
+    if (result.data?.id) {
+      onSelectOrder?.(result.data.id);
+    }
     onNavigate?.('payment');
   };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-blue-50">
-      <BuyerHeader onChangeProfile={onChangeProfile} />
+      <BuyerHeader
+        onChangeProfile={onChangeProfile}
+        onNavigateMyOrders={() => onNavigate?.('buyer-orders')}
+      />
 
       <div className="max-w-md mx-auto px-4 py-6 space-y-6">
 

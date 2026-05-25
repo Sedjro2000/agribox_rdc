@@ -13,3 +13,16 @@ export function getOrderTotalAmount(quantityBags: number, unitPriceFc: number): 
   return quantityBags * unitPriceFc;
 }
 
+export function getSellerOrders(state: DemoSeedState, farmerId: string): Order[] {
+  return state.orders
+    .filter((order) => order.producerId === farmerId)
+    .slice()
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+}
+
+export function getBuyerOrders(state: DemoSeedState, buyerId: string): Order[] {
+  return state.orders
+    .filter((order) => order.buyerId === buyerId)
+    .slice()
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+}

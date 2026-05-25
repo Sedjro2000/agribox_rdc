@@ -106,17 +106,17 @@ export function ProducerDashboardMain({ onNavigate, onChangeProfile }: ProducerD
             initial={{ x: -20, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
             transition={{ duration: 0.5, delay: 0.3 }}
-            onClick={() => onNavigate?.('marketplace')}
+            onClick={() => onNavigate?.('sales')}
             className="group"
           >
             <div className="p-5 rounded-2xl bg-white/60 backdrop-blur-md border border-black/5 shadow-lg hover:shadow-xl transition-all text-left">
               <div className="p-3 rounded-xl bg-blue-100 mb-3 inline-flex">
                 <ShoppingBag className="w-6 h-6 text-blue-600" />
               </div>
-              <p className="font-semibold text-gray-900 mb-1">Le Marché</p>
-              <p className="text-xs text-gray-600 mb-2">Acheter & Vendre</p>
+              <p className="font-semibold text-gray-900 mb-1">Mes ventes</p>
+              <p className="text-xs text-gray-600 mb-2">Offres & commandes</p>
               <div className="flex items-center gap-1 text-xs text-emerald-600">
-                <span>Explorer</span>
+                <span>Suivre</span>
                 <ChevronRight className="w-3 h-3 group-hover:translate-x-1 transition-transform" />
               </div>
             </div>

@@ -3,9 +3,10 @@ import { useDemoSession } from '@/lib/api/demo-state';
 
 interface BuyerHeaderProps {
   onChangeProfile?: () => void;
+  onNavigateMyOrders?: () => void;
 }
 
-export function BuyerHeader({ onChangeProfile }: BuyerHeaderProps) {
+export function BuyerHeader({ onChangeProfile, onNavigateMyOrders }: BuyerHeaderProps) {
   const { activeUser } = useDemoSession();
 
   return (
@@ -41,13 +42,24 @@ export function BuyerHeader({ onChangeProfile }: BuyerHeaderProps) {
             </div>
           </div>
 
-          <button
-            onClick={onChangeProfile}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/60 border border-black/5 text-gray-700 hover:bg-white transition-all text-xs font-medium"
-          >
-            <ArrowLeftRight className="w-3.5 h-3.5" />
-            Changer de profil
-          </button>
+          <div className="flex items-center gap-2">
+            {onNavigateMyOrders ? (
+              <button
+                onClick={onNavigateMyOrders}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 border border-blue-100 text-blue-700 hover:bg-blue-100 transition-all text-xs font-medium"
+              >
+                Mes commandes
+              </button>
+            ) : null}
+
+            <button
+              onClick={onChangeProfile}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/60 border border-black/5 text-gray-700 hover:bg-white transition-all text-xs font-medium"
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5" />
+              Changer de profil
+            </button>
+          </div>
         </div>
       </div>
     </div>

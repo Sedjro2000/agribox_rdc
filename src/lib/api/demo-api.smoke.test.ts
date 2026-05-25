@@ -2,6 +2,13 @@ import { beforeEach, describe, expect, test } from 'vitest';
 
 import { getAdminStats } from '@/features/admin/admin.selectors';
 import { getProducerAvailableStock } from '@/features/harvests/harvest.selectors';
+import { getSellerOrders } from '@/features/orders/order.selectors';
+import {
+  getBuyerMarketplaceOffers,
+  getBuyerMarketplaceVisibleOffers,
+  getOfferAvailableQuantity,
+  getSellerOffers,
+} from '@/features/offers/offer.selectors';
 import { demoApi } from '@/lib/api/demo-api';
 import { DEMO_IDS } from '@/lib/seed/demo-data';
 import { useDemoStore } from '@/stores/demo.store';
@@ -56,10 +63,11 @@ describe('AgriBox demo smoke flow', () => {
     const offersResult = await demoApi.getOffers();
     expect(offersResult.ok).toBe(true);
     const offers = unwrapResult(offersResult);
-    expect(offers).toHaveLength(2);
+    expect(offers).toHaveLength(1);
 
     const createdOffer = unwrapResult(offerResult);
     expect(createdOffer?.quantityBags).toBe(100);
+    expect(createdOffer?.id).toBe(DEMO_IDS.offerJeanMaize);
 
     const orderResult = await demoApi.createOrder({
       offerId: createdOffer!.id,
@@ -120,5 +128,125 @@ describe('AgriBox demo smoke flow', () => {
     expect(adminStats.ordersCount).toBe(1);
     expect(adminStats.escrowReleasedAmountFc).toBe(1_350_000);
     expect(adminStats.creditRequestsCount).toBe(1);
+  });
+
+  test('prevents Jean from buying his own offer', async () => {
+    const result = await demoApi.createOrder({
+      offerId: DEMO_IDS.offerJeanMaize,
+      buyerId: DEMO_IDS.producerJean,
+      quantityBags: 5,
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result).toMatchObject({
+      ok: false,
+      error: "Un producteur ne peut pas acheter sa propre offre.",
+    });
+  });
+
+  test("shows Marie's order in Jean's received orders", async () => {
+    const orderResult = await demoApi.createOrder({
+      offerId: DEMO_IDS.offerJeanMaize,
+      buyerId: DEMO_IDS.buyerMarie,
+      quantityBags: 12,
+    });
+
+    expect(orderResult.ok).toBe(true);
+
+    const farmerOrdersResult = await demoApi.getFarmerOrders(DEMO_IDS.producerJean);
+    expect(farmerOrdersResult.ok).toBe(true);
+    expect(unwrapResult(farmerOrdersResult)).toHaveLength(1);
+
+    const sellerOrders = getSellerOrders(useDemoStore.getState(), DEMO_IDS.producerJean);
+    expect(sellerOrders).toHaveLength(1);
+    expect(sellerOrders[0]).toMatchObject({
+      buyerId: DEMO_IDS.buyerMarie,
+      offerId: DEMO_IDS.offerJeanMaize,
+      quantityBags: 12,
+      producerId: DEMO_IDS.producerJean,
+    });
+  });
+
+  test('updates Jean active maize offer instead of creating a duplicate', async () => {
+    const initialOffersResult = await demoApi.getFarmerOffers(DEMO_IDS.producerJean);
+    expect(initialOffersResult.ok).toBe(true);
+    expect(unwrapResult(initialOffersResult)).toHaveLength(1);
+
+    const updateResult = await demoApi.createOffer({
+      producerId: DEMO_IDS.producerJean,
+      harvestId: DEMO_IDS.harvestJeanMaize,
+      productType: 'maize',
+      unitPriceFc: 47000,
+      quantityBags: 15,
+      location: 'Kalemie, RDC',
+      status: 'published',
+    });
+
+    expect(updateResult.ok).toBe(true);
+    expect(unwrapResult(updateResult)).toMatchObject({
+      id: DEMO_IDS.offerJeanMaize,
+      quantityBags: 15,
+      unitPriceFc: 47000,
+      producerId: DEMO_IDS.producerJean,
+    });
+
+    const farmerOffersResult = await demoApi.getFarmerOffers(DEMO_IDS.producerJean);
+    expect(farmerOffersResult.ok).toBe(true);
+    expect(unwrapResult(farmerOffersResult)).toHaveLength(1);
+
+    const storeOffers = useDemoStore
+      .getState()
+      .offers.filter((offer) => offer.producerId === DEMO_IDS.producerJean && offer.status === 'published');
+
+    expect(storeOffers).toHaveLength(1);
+    expect(storeOffers[0]).toMatchObject({
+      id: DEMO_IDS.offerJeanMaize,
+      quantityBags: 15,
+      unitPriceFc: 47000,
+    });
+  });
+
+  test('keeps Jean offer visible after a partial sale and updates available quantity', async () => {
+    const orderResult = await demoApi.createOrder({
+      offerId: DEMO_IDS.offerJeanMaize,
+      buyerId: DEMO_IDS.buyerMarie,
+      quantityBags: 25,
+    });
+
+    expect(orderResult.ok).toBe(true);
+
+    const state = useDemoStore.getState();
+    const sellerOffers = getSellerOffers(state, DEMO_IDS.producerJean);
+
+    expect(sellerOffers).toHaveLength(1);
+    expect(sellerOffers[0]).toMatchObject({
+      id: DEMO_IDS.offerJeanMaize,
+      status: 'published',
+      quantityBags: 100,
+    });
+    expect(getOfferAvailableQuantity(state, DEMO_IDS.offerJeanMaize)).toBe(75);
+  });
+
+  test('marks Jean offer as sold out instead of removing it when stock reaches zero', async () => {
+    const orderResult = await demoApi.createOrder({
+      offerId: DEMO_IDS.offerJeanMaize,
+      buyerId: DEMO_IDS.buyerMarie,
+      quantityBags: 100,
+    });
+
+    expect(orderResult.ok).toBe(true);
+
+    const state = useDemoStore.getState();
+    const sellerOffers = getSellerOffers(state, DEMO_IDS.producerJean);
+
+    expect(sellerOffers).toHaveLength(1);
+    expect(sellerOffers[0]).toMatchObject({
+      id: DEMO_IDS.offerJeanMaize,
+      status: 'sold_out',
+      quantityBags: 100,
+    });
+    expect(getOfferAvailableQuantity(state, DEMO_IDS.offerJeanMaize)).toBe(0);
+    expect(getBuyerMarketplaceOffers(state, DEMO_IDS.buyerMarie)).toHaveLength(0);
+    expect(getBuyerMarketplaceVisibleOffers(state, DEMO_IDS.buyerMarie)).toHaveLength(1);
   });
 });

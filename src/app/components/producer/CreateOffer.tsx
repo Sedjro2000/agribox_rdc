@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getProducerAvailableStock } from '@/features/harvests/harvest.selectors';
+import { getSellerOffers } from '@/features/offers/offer.selectors';
 import { createOfferSchema, type OfferFormValues } from '@/lib/validators/offer.schema';
 import {
   formatCurrencyFc,
@@ -32,10 +33,14 @@ export function CreateOffer({ onNavigate, onChangeProfile }: CreateOfferProps) {
     .filter((harvest) => harvest.producerId === producer?.id && harvest.status !== 'archived')
     .slice()
     .sort((left, right) => right.harvestedAt.localeCompare(left.harvestedAt))[0];
-  const latestProducerOffer = currentState.offers
-    .filter((offer) => offer.producerId === producer?.id)
-    .slice()
-    .sort((left, right) => (right.publishedAt ?? '').localeCompare(left.publishedAt ?? ''))[0];
+  const sellerOffers = producer ? getSellerOffers(currentState, producer.id) : [];
+  const latestProducerOffer = sellerOffers[0];
+  const activeOffer = sellerOffers.find(
+    (offer) =>
+      offer.productType === producer?.mainProduct &&
+      (offer.status === 'draft' || offer.status === 'published' || offer.status === 'sold_out'),
+  );
+  const isEditingActiveOffer = Boolean(activeOffer);
 
   const [errorMessage, setErrorMessage] = useState('');
   const {
@@ -54,10 +59,20 @@ export function CreateOffer({ onNavigate, onChangeProfile }: CreateOfferProps) {
 
   useEffect(() => {
     reset({
-      unitPriceFc: latestProducerOffer?.unitPriceFc,
-      quantityBags: availableStock || 1,
+      unitPriceFc: activeOffer?.unitPriceFc ?? latestProducerOffer?.unitPriceFc,
+      quantityBags:
+        activeOffer?.status === 'sold_out'
+          ? Math.max(availableStock, 1)
+          : activeOffer?.quantityBags ?? (availableStock || 1),
     });
-  }, [availableStock, latestProducerOffer?.unitPriceFc, reset]);
+  }, [
+    activeOffer?.quantityBags,
+    activeOffer?.status,
+    activeOffer?.unitPriceFc,
+    availableStock,
+    latestProducerOffer?.unitPriceFc,
+    reset,
+  ]);
 
   const marketPrices = [
     { label: 'Prix marché local', value: formatCurrencyFc(MARKET_REFERENCE_PRICES_FC.local), color: 'blue' },
@@ -127,8 +142,14 @@ export function CreateOffer({ onNavigate, onChangeProfile }: CreateOfferProps) {
           animate={{ y: 0, opacity: 1 }}
           transition={{ duration: 0.5 }}
         >
-          <h1 className="text-3xl font-semibold text-gray-900 mb-2">Créer une offre</h1>
-          <p className="text-gray-600">Fixez votre prix de vente</p>
+          <h1 className="text-3xl font-semibold text-gray-900 mb-2">
+            {isEditingActiveOffer ? 'Mettre à jour mon offre' : 'Créer une offre'}
+          </h1>
+          <p className="text-gray-600">
+            {isEditingActiveOffer
+              ? 'Une seule offre active par produit: cette publication mettra à jour votre offre actuelle.'
+              : 'Fixez votre prix de vente'}
+          </p>
         </motion.div>
 
         {/* Product Info */}
@@ -156,6 +177,26 @@ export function CreateOffer({ onNavigate, onChangeProfile }: CreateOfferProps) {
             </div>
           </div>
         </motion.div>
+
+        {activeOffer ? (
+          <motion.div
+            initial={{ y: 20, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={{ duration: 0.5, delay: 0.15 }}
+            className="p-5 rounded-2xl bg-emerald-50 border border-emerald-200"
+          >
+            <div className="flex items-start gap-3">
+              <CheckCircle className="w-5 h-5 text-emerald-600 mt-0.5 flex-shrink-0" />
+              <div>
+                <p className="text-sm font-medium text-emerald-900">Offre active detectee</p>
+                <p className="text-sm text-emerald-700">
+                  {activeOffer.quantityBags} sacs a {formatCurrencyFc(activeOffer.unitPriceFc)} FC / sac.
+                  La validation ci-dessous mettra cette offre a jour.
+                </p>
+              </div>
+            </div>
+          </motion.div>
+        ) : null}
 
         {/* Market Prices */}
         <motion.div
@@ -291,7 +332,7 @@ export function CreateOffer({ onNavigate, onChangeProfile }: CreateOfferProps) {
             className="w-full px-6 py-4 rounded-2xl bg-emerald-500 text-white font-semibold shadow-xl shadow-emerald-500/25 hover:bg-emerald-600 transition-all flex items-center justify-center gap-2 text-lg"
           >
             <CheckCircle className="w-6 h-6" />
-            Publier l'offre
+            {isEditingActiveOffer ? "Mettre a jour l'offre" : "Publier l'offre"}
           </button>
         </motion.div>
 
